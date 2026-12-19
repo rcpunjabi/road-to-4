@@ -19,6 +19,8 @@ The public page shows the most recent verified source dates. Its underlying sour
 - `npm run build:web` generates the sanitized web snapshot locally.
 - `npm run refresh:web` processes newly available compatible files in the local inbox, retrieves Arccos data if an approved OAuth connection exists, refreshes course matches when required, and pushes the allowed web files if their content changed. It verifies the dedicated Git remote and refuses to push an unrelated commit. The local source computer needs an authenticated GitHub CLI session during publication.
 
+The device's Road to 4 refresh automation is scheduled daily at 7:30 AM Central. The public site stays online independently. The scheduled data retrieval and publication use the private source computer, so its availability and GitHub authentication are required.
+
 ## Data coverage
 
 | Source | Verified baseline |
@@ -46,7 +48,7 @@ The same file can be re-imported. Round IDs and TrackMan shot IDs are used when 
 
 ## After-round update
 
-The API support mailbox listed on Arccos's registration page returned an undeliverable notice. Customer support then reported that personal API access and CSV round exports were unavailable through its member-support service. The registration and API documentation links have been supplied to that support ticket with a request for a human developer-access review or a portable export.
+The API support mailbox listed on Arccos's registration page returned an undeliverable notice. Customer support then reported that personal API access and CSV round exports were unavailable through its member-support service. After receiving the official registration and API documentation links, support confirmed the case was being escalated to a Customer Experience Manager. The quoted reply window was 24–48 hours, subject to weekend delays.
 
 Once approved, configure the issued client details and the exact registered redirect URI in the local environment:
 
