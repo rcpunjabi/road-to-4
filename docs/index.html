@@ -255,8 +255,8 @@ details[open] summary { margin-bottom: 12px; }
 @media (max-width: 760px) {
   .shell { display: block; } .sidebar { position: static; height: auto; padding: 15px 14px 8px; }
   .brand { padding-left: 0; } .brand small { display: none; } .brand strong { font-size: .86rem; }
-  .sidebar-bottom { display: none; } .nav { display: flex; overflow-x: auto; margin-top: 15px; gap: 4px; scrollbar-width: thin; }
-  .nav a { padding: 8px 10px; font-size: .8rem; gap: 5px; } .nav a.active { box-shadow: none; } .nav-icon { width: 16px; font-size: .9rem; }
+  .sidebar-bottom { display: none; } .nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin-top: 15px; gap: 4px; }
+  .nav a { padding: 8px 7px; font-size: .78rem; gap: 5px; min-width: 0; } .nav a.active { box-shadow: none; } .nav-icon { width: 16px; font-size: .9rem; flex: 0 0 16px; }
   .topbar { padding: 13px 16px; } main { padding: 20px 15px 12px; } .footer { margin-inline: 15px; }
   #breadcrumb { font-size: .66rem; } .topbar-right { gap: 8px; } .quiet-button { font-size: .74rem; }
   .grid-2, .grid-3 { grid-template-columns: minmax(0,1fr); gap: 12px; margin-bottom: 12px; }
@@ -269,6 +269,9 @@ details[open] summary { margin-bottom: 12px; }
   .table-wrap { scrollbar-width: thin; } th, td { padding: 10px 8px; }
   .scorecard-visual { gap: 3px; } .hole-cell { padding-inline: 1px; }
   .stats-inline { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 360px) {
+  .nav a { padding-inline: 4px; font-size: .72rem; gap: 3px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
 </style>
