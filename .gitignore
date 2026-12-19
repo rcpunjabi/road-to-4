@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+data/dashboard.json
+data/opengolf.json
+data/.private/
+data/inbox/
+data/imported/
+data/*.lock
+road-to-4.html
+*.log
+node_modules/

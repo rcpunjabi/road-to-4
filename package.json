@@ -1,0 +1,16 @@
+{
+  "name": "road-to-4",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "node src/build.mjs",
+    "build:web": "node src/public.mjs",
+    "refresh:web": "node src/refresh-web.mjs",
+    "import": "node src/cli.mjs import",
+    "sync": "node src/cli.mjs sync",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,76 @@
+# Road to 4
+
+Personal golf performance workspace. The first snapshot was verified December 18, 2026.
+
+## Online dashboard
+
+The public web version is published from the `docs/` folder of the Road to 4 GitHub repository. It includes the golf performance, round history, club and practice measurements, and public course information. Provider account and round IDs, sign-in details, original attachments, GPS records, private files and API credentials are excluded by an explicit export allowlist.
+
+- [Open Road to 4](https://rcpunjabi.github.io/road-to-4/)
+- [GitHub repository](https://github.com/rcpunjabi/road-to-4)
+
+The public page shows the most recent verified source dates. Its underlying source files remain local. Publishing a new snapshot automatically triggers a GitHub Pages deployment.
+
+## Open the dashboard
+
+- Open `road-to-4.html` as a standalone interactive snapshot in a browser.
+- For local file imports, course matching and approved API synchronization, run `npm start` from this folder and open <http://127.0.0.1:4174>.
+- `npm run build` rebuilds the standalone HTML from the current data. No npm dependencies are required. Node.js 20 or newer is needed for the local service.
+- `npm run build:web` generates the sanitized web snapshot locally.
+- `npm run refresh:web` processes newly available compatible files in the local inbox, retrieves Arccos data if an approved OAuth connection exists, refreshes course matches when required, and pushes the allowed web files if their content changed. It verifies the dedicated Git remote and refuses to push an unrelated commit. The local source computer needs an authenticated GitHub CLI session during publication.
+
+## Data coverage
+
+| Source | Verified baseline |
+| --- | --- |
+| Arccos | 45 rounds, 736 holes, 3,399 tracked shots, 14 clubs and current performance reports |
+| GHIN | 7.8 linked USGA Handicap Index displayed in Arccos. Direct GHIN revision and score history are awaiting import. |
+| TrackMan | 22 activity records, simulator handicap history, December 15 Combine and Tiburón scorecard, December 11 range details, November 13 Cabot Links scorecard, October 18 shot analysis |
+| OpenGolf | 22 of 34 layouts matched, 21 usable scorecards and 12 layout matches awaiting verification |
+
+The data lives in `data/dashboard.json` and `data/opengolf.json`. The form and smart-distance figures carry their own observation date. New round imports update the round-based scoring trend and history. The documented API provides traditional round statistics. Advanced dashboard statistics such as proprietary strokes gained may require refreshed reports if the approved API response excludes them.
+
+## Import new data
+
+Use **Data & sync** in the local dashboard or place compatible CSV/JSON files in `data/inbox`. The running service notices new files, imports them, rebuilds the dashboard and archives accepted files under `data/imported`. Invalid files stay in the inbox for correction.
+
+```powershell
+npm run import -- "C:\path\to\rounds.csv"
+npm run import -- "C:\path\to\ghin-revisions.csv"
+npm run import -- "C:\path\to\trackman.csv" --date=2026-12-19 --distance=yards --speed=mph
+```
+
+Supported header examples are displayed in Data & sync. For TrackMan CSVs, include a session date and explicit measuring units in the file or supply them through the import options. [TrackMan export instructions](https://support.trackmangolf.com/hc/en-us/articles/12985883274139-Shot-Analysis-How-To-Export-A-CSV-File-From-TPS).
+
+The same file can be re-imported. Round IDs and TrackMan shot IDs are used when present. The fallback identities are based on the records or file fingerprint.
+
+## After-round update
+
+The API support mailbox listed on Arccos's registration page returned an undeliverable notice. Customer support then reported that personal API access and CSV round exports were unavailable through its member-support service. The registration and API documentation links have been supplied to that support ticket with a request for a human developer-access review or a portable export.
+
+Once approved, configure the issued client details and the exact registered redirect URI in the local environment:
+
+| Setting | Purpose |
+| --- | --- |
+| `ARCCOS_CLIENT_ID` | Approved OAuth application ID |
+| `ARCCOS_CLIENT_SECRET` | Client secret if required by the approved application |
+| `ARCCOS_REDIRECT_URI` | Registered redirect, for example `http://127.0.0.1:4174/oauth/arccos/callback` if permitted |
+| `RD4_TOKEN_KEY` | Random 32-byte secret (hex or Base64) for encrypted local OAuth token storage |
+| `ARCCOS_DISTANCE_UNIT` | Verified API club-distance units, `yards` or `meters`. Leave unset until confirmed. |
+| `RD4_SYNC_MINUTES` | Polling interval after connection, default 15 minutes |
+| `RD4_AUTO_SYNC` | Set to `0` to disable polling |
+| `RD4_WEBHOOK_SECRET` | High-entropy path secret of at least 32 characters for an approved webhook |
+
+Start the local service and connect Arccos in Data & sync. The recurring check runs while the service is open and holds a valid refreshable OAuth connection. The sync button and `npm run sync` perform an authorized manual check. The client must be approved and tested against the real account before automatic updates can be considered active.
+
+For near-real-time notification, obtain approved HTTPS webhook registration and configure a dedicated endpoint that forwards **only** the configured webhook path to the local receiver. This application accepts Arccos completed-round, patch, delete and account-disconnect events, stores a pending event before acknowledgment and re-reads the official API. The receiver is currently private loopback. No internet-accessible endpoint has been configured. Confirm the approved provider's actual API response, token behavior and permitted data retention before activating the integration. [Arccos On-Course API](https://api.arccosgolf.com/swagger).
+
+GHIN remains the official handicap source. Import its revised index and score history. Its revision timing is independent of the Arccos round retrieval. [USGA score posting and updates](https://www.usga.org/content/usga/home-page/handicapping/world-handicap-system/world-handicap-system-usga-golf-faqs/faqs---posting-score-same-day.html).
+
+## Course scorecards
+
+OpenGolf queries send public course names and locations within Ryan's approved lookup scope. Exact locations are used to validate future automatic matches where available. Check ambiguous venues or course combinations in Courses. Hole-level planning is based on nominal scorecard yardages and is supplemented by the actual lie and playing conditions.
+
+Course data © OpenStreetMap contributors (ODbL 1.0) via [OpenGolfAPI](https://opengolfapi.org/attribution).
+
+The private application is bound to localhost. The original dashboard data, imported files and local dashboard are excluded from Git. Only the sanitized web output is published. OAuth tokens are encrypted locally when configured.
