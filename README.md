@@ -19,7 +19,7 @@ The public page shows the most recent verified source dates. Its underlying sour
 - `npm run build:web` generates the sanitized web snapshot locally.
 - `npm run refresh:web` processes newly available compatible files in the local inbox, retrieves Arccos data if an approved OAuth connection exists, refreshes course matches when required, and pushes the allowed web files if their content changed. It verifies the dedicated Git remote and refuses to push an unrelated commit. The local source computer needs an authenticated GitHub CLI session during publication.
 
-The device's Road to 4 refresh automation is scheduled daily at 7:30 AM Central. The public site stays online independently. The scheduled data retrieval and publication use the private source computer, so its availability and GitHub authentication are required.
+The device's Road to 4 refresh automation is scheduled weekly, on Mondays at 7:30 AM Central. The public site stays online independently. The scheduled data retrieval and publication use the private source computer, so its availability and GitHub authentication are required. A separate temporary watch checks the existing Arccos support ticket for a substantive reply.
 
 ## Data coverage
 
@@ -44,6 +44,8 @@ npm run import -- "C:\path\to\trackman.csv" --date=2026-12-19 --distance=yards -
 
 Supported header examples are displayed in Data & sync. For TrackMan CSVs, include a session date and explicit measuring units in the file or supply them through the import options. [TrackMan export instructions](https://support.trackmangolf.com/hc/en-us/articles/12985883274139-Shot-Analysis-How-To-Export-A-CSV-File-From-TPS).
 
+If an export has no date or units in its headers, name it with the actual session date and units, such as `trackman-2026-12-19-yards-mph.csv`, before placing it in the inbox. The scheduled import uses explicit filename metadata only for missing fields.
+
 The same file can be re-imported. Round IDs and TrackMan shot IDs are used when present. The fallback identities are based on the records or file fingerprint.
 
 ## After-round update
@@ -67,7 +69,11 @@ Start the local service and connect Arccos in Data & sync. The recurring check r
 
 For near-real-time notification, obtain approved HTTPS webhook registration and configure a dedicated endpoint that forwards **only** the configured webhook path to the local receiver. This application accepts Arccos completed-round, patch, delete and account-disconnect events, stores a pending event before acknowledgment and re-reads the official API. The receiver is currently private loopback. No internet-accessible endpoint has been configured. Confirm the approved provider's actual API response, token behavior and permitted data retention before activating the integration. [Arccos On-Course API](https://api.arccosgolf.com/swagger).
 
-GHIN remains the official handicap source. Import its revised index and score history. Its revision timing is independent of the Arccos round retrieval. [USGA score posting and updates](https://www.usga.org/content/usga/home-page/handicapping/world-handicap-system/world-handicap-system-usga-golf-faqs/faqs---posting-score-same-day.html).
+## GHIN and TrackMan data
+
+GHIN remains the official handicap source. Direct third-party integration requires USGA approval through its applicable golfer product or data-services program. Golf associations can send official eRevision emails with the current index and may include scoring history. A member's handicap committee or association can also supply the scoring record. Import verified revisions and scores when they are available. [USGA access programs](https://vsga.org/knowledge/how-can-a-3rd-party-a), [eRevision example](https://nysga.org/join-the-nysga-about-your-membership), [scoring record export](https://help.wagolf.org/wa-golf/how-to-pull-scoring-record-history-for-members).
+
+TrackMan automatically uploads eligible shot-analysis reports into the player's own cloud portal. Its current documentation states that customer API access is unavailable. The local inbox can process TrackMan shot CSV exports. Virtual-round and Combine summaries can be added from member-supplied reports. [Automatic report sharing](https://support.trackmangolf.com/hc/en-us/articles/41434874801819-Shot-Analysis-Automatic-Report-Sharing), [API availability](https://support.trackmangolf.com/hc/en-us/articles/46524227328411-Info-API-Requests), [CSV export](https://support.trackmangolf.com/hc/en-us/articles/12985883274139-Shot-Analysis-How-To-Export-A-CSV-File-From-TPS).
 
 ## Course scorecards
 

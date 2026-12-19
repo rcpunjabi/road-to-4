@@ -94,7 +94,12 @@ function publicSync(sync, connection) {
   return {
     ...pick(sync,['lastSuccessful','lastImport','status']),
     message,
-    accessRequest:{status:requestStatus,...pick(request,['date'])}
+    accessRequest:{status:requestStatus,...pick(request,['date'])},
+    publication:pick(sync.publication,['cadence','weekday','time','timezone','status']),
+    providerRequests:{
+      ghin:pick(sync.providerRequests?.ghin,['status','date']),
+      trackman:pick(sync.providerRequests?.trackman,['status','date'])
+    }
   };
 }
 

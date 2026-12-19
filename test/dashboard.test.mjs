@@ -61,6 +61,24 @@ test('round, handicap and shot imports are idempotent and preserve explicit unit
   assert.ok(mergeImport(state,score).state.ghinScores.some(row=>row.course==='Test, Links'));
 });
 
+test('TrackMan inbox filenames supply explicit date and units, and session IDs support repeated exports', async () => {
+  const {state}=await testData();
+  const file= 'TrackMan_2026-12-20_yards_mph.csv';
+  const named=parseImport('Club,Carry,Total,Club Speed,Side\nDriver,245,275,103,4',file).trackmanShots[0];
+  assert.equal(named.date,'2026-12-20');
+  assert.equal(named.carryYards,245);
+  assert.equal(named.clubSpeedMph,103);
+  assert.equal(named.sideYards,4);
+  const headers='Session ID,Shot ID,Date,Club,Carry (yd)\n';
+  const first=parseImport(headers+'session-fixture,shot-a,2026-12-20,7 Iron,165','trackman.csv');
+  const second=parseImport(headers+'session-fixture,shot-a,2026-12-20,7 Iron,165\nsession-fixture,shot-b,2026-12-20,7 Iron,167','trackman.csv');
+  assert.equal(second.trackmanShots[0].id,first.trackmanShots[0].id);
+  const initial=mergeImport(state,first);
+  const update=mergeImport(initial.state,second);
+  assert.equal(update.added,1);
+  assert.equal(update.revised,0);
+});
+
 test('ambiguous scorecard hole counts are withheld', () => {
   const course = normalizeCourse({ id:'fixture', course_name:'Test', holes:2, holes_data:[{number:1,par:4,yardages:{white:400}}] });
   assert.equal(course.scorecard.length, 0);

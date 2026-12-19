@@ -264,6 +264,7 @@ export function mergeImport(state, incoming, { source = 'manual_import', now = n
       records.set(shot.id, shot);
     }
     next.trackman.importedShots = [...records.values()].sort((a, b) => b.date.localeCompare(a.date));
+    next.trackman.asOf = date;
     next.sources.trackman ||= { url: 'https://portal.trackmangolf.com/player/activities' };
     next.sources.trackman.mode = 'report_and_csv';
     next.sources.trackman.asOf = date;
@@ -305,6 +306,21 @@ export function parseCSV(text) {
 
 const pick = (record, ...keys) => keys.map(key => record[key]).find(value => value !== undefined && value !== '');
 
+function trackmanFileOptions(filename) {
+  // The date and units in a named export are provided explicitly by the owner.
+  // Example: trackman-2026-12-19-yards-mph.csv
+  const name=String(filename).split(/[\\/]/).at(-1).replace(/\.csv$/i,'').toLowerCase();
+  if(!/^trackman[-_ ]/.test(name)) return {};
+  const date=name.match(/(?:^|[-_ ])(\d{4}-\d{2}-\d{2})(?=$|[-_ ])/);
+  const distance=name.match(/(?:^|[-_ ])(yards|meters|metres)(?=$|[-_ ])/);
+  const speed=name.match(/(?:^|[-_ ])(mph|mps)(?=$|[-_ ])/);
+  return {
+    ...(date ? { date:date[1] } : {}),
+    ...(distance ? { distance:distance[1]==='yards'?'yards':'meters' } : {}),
+    ...(speed ? { speed:speed[1] } : {})
+  };
+}
+
 export function parseImport(text, filename = 'import.json', options = {}) {
   if (!/\.csv$/i.test(filename)) {
     const object = JSON.parse(text.replace(/^\uFEFF/, ''));
@@ -316,12 +332,17 @@ export function parseImport(text, filename = 'import.json', options = {}) {
   const sample = rows[0];
   if (['carryyards', 'carryyds', 'carryyd', 'carrymeters', 'carrymetres', 'carrym', 'carry'].some(key => key in sample) && ['club', 'clubname', 'clubtype'].some(key => key in sample)) {
     const fingerprint = createHash('sha256').update(text).digest('hex').slice(0, 20);
-    const sessionId = options.trackmanSessionId || `trackman-${fingerprint}`;
+    const named=trackmanFileOptions(filename);
+    const fallbackDate=options.trackmanDate || named.date;
+    const dates=new Set(rows.map(row=>pick(row,'date','sessiondate','shotdate') || fallbackDate).filter(Boolean));
     return { trackmanShots: rows.map((row, index) => {
-      const date = pick(row, 'date', 'sessiondate', 'shotdate') || options.trackmanDate;
+      const date = pick(row, 'date', 'sessiondate', 'shotdate') || fallbackDate;
+      const club = pick(row, 'club', 'clubname', 'clubtype');
+      const sessionId = pick(row,'sessionid','activityid','reportid') || options.trackmanSessionId || `trackman-${fingerprint}${dates.size>1?':'+date:''}`;
+      const shotId=pick(row,'shotid','shotnumber','shotindex') || String(index+1);
       const explicitYards = pick(row, 'carryyards', 'carryyds', 'carryyd');
       const explicitMeters = pick(row, 'carrymeters', 'carrymetres', 'carrym');
-      const unit = explicitYards !== undefined ? 'yards' : explicitMeters !== undefined ? 'meters' : options.trackmanDistanceUnit;
+      const unit = explicitYards !== undefined ? 'yards' : explicitMeters !== undefined ? 'meters' : options.trackmanDistanceUnit || named.distance;
       if (!['yards', 'meters'].includes(unit)) throw new Error('TrackMan carry distance units are unclear. Select yards or meters, or use explicit Carry (yd) / Carry (m) headers.');
       if (!date) throw new Error('TrackMan shot imports require a session date or a Date column.');
       const factor = unit === 'meters' ? 1.0936133 : 1;
@@ -329,15 +350,16 @@ export function parseImport(text, filename = 'import.json', options = {}) {
       const totalFactor = ['totalyards', 'totalyds', 'totalyd'].some(key => key in row) ? 1 : ['totalmeters', 'totalmetres', 'totalm'].some(key => key in row) ? 1.0936133 : factor;
       const speed = (base) => {
         const mph = pick(row, `${base}mph`), mps = pick(row, `${base}ms`, `${base}mps`), bare = pick(row, base);
+        const unit = options.trackmanSpeedUnit || named.speed;
         if (mph !== undefined) return Number(mph);
         if (mps !== undefined) return Number(mps) * 2.236936;
-        if (bare !== undefined && ['mph','mps'].includes(options.trackmanSpeedUnit)) return Number(bare) * (options.trackmanSpeedUnit === 'mps' ? 2.236936 : 1);
+        if (bare !== undefined && ['mph','mps'].includes(unit)) return Number(bare) * (unit === 'mps' ? 2.236936 : 1);
         return null;
       };
-      const lateral = pick(row, 'sideyards', 'sideyds', 'sideyd', 'sidemeters', 'sidem', 'carrysideyards', 'carrysideyds', 'carrysidemeters', 'carrysidem');
-      const lateralFactor = ['sidemeters', 'sidem', 'carrysidemeters', 'carrysidem'].some(key => key in row) ? 1.0936133 : 1;
+      const lateral = pick(row, 'sideyards', 'sideyds', 'sideyd', 'sidemeters', 'sidem', 'carrysideyards', 'carrysideyds', 'carrysidemeters', 'carrysidem','side','carryside');
+      const lateralFactor = ['sidemeters', 'sidem', 'carrysidemeters', 'carrysidem'].some(key => key in row) ? 1.0936133 : ['sideyards','sideyds','sideyd','carrysideyards','carrysideyds'].some(key=>key in row)?1:factor;
       const round = value => value === null ? null : Math.round(value * 100) / 100;
-      return { id: `${sessionId}:${pick(row, 'shotid', 'shotnumber') || index + 1}`, sessionId, date, club: pick(row, 'club', 'clubname', 'clubtype'),
+      return { id: `${sessionId}:${shotId}`, sessionId, date, club,
         carryYards: round(Number(explicitYards ?? explicitMeters ?? row.carry) * factor), totalYards: total === undefined ? null : round(Number(total) * totalFactor),
         clubSpeedMph: round(speed('clubspeed')), ballSpeedMph: round(speed('ballspeed')), spinRpm: pick(row, 'spinrate', 'spinraterpm', 'spinrpm') ?? null,
         sideYards: lateral === undefined ? null : round(Number(lateral) * lateralFactor) };

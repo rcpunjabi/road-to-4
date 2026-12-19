@@ -162,7 +162,7 @@
     const imported = data.trackman.importedShots || [];
     const importedSessions = {};
     for (const shot of imported) {
-      const key = `${shot.sessionId}|${shot.club}`;
+      const key = `${shot.sessionId}|${shot.date}|${shot.club}`;
       (importedSessions[key] ||= { date:shot.date, club:shot.club, shots:[] }).shots.push(shot);
     }
     const clubMetric=data.clubDistanceKind==='api_normalized'?'Arccos API normalized distance':data.clubDistanceKind==='member_import'?'Imported on-course distance':'Arccos Smart Distance';
@@ -212,6 +212,12 @@
 
   function practicePage() {
     const tm=data.trackman, combine=tm.combines[0], range=rangeReport(), report=octReport(), virtual=tm.virtualRounds;
+    const recentImports=new Map();
+    for(const shot of tm.importedShots||[]) {
+      const key=`${shot.sessionId}|${shot.date}`;
+      if(!recentImports.has(key)) recentImports.set(key,{date:shot.date,shots:[]});
+      recentImports.get(key).shots.push(shot);
+    }
     const bestTarget=combine ? [...combine.targets].sort((a,b)=>b.score-a.score)[0] : null;
     const worstTarget=combine ? [...combine.targets].sort((a,b)=>a.score-b.score)[0] : null;
     const drive=combine?.targets.find(t=>t.target==='Drive');
@@ -232,6 +238,7 @@
       </div>` : ''}
       <div class="grid-2">${virtual.map(virtualRoundCard).join('')}</div>
       ${report ? card('Launch-monitor analysis',`${sourceDate(report.date)} · ${sum(report.clubs.map(c=>c.shots.length))} shots · normalized carry`,shotReportTable(report)+`<details><summary>Individual shots</summary><div class="table-wrap"><table><thead><tr><th>Club</th><th class="right">#</th><th class="right">Carry yd</th><th class="right">Side yd</th><th class="right">Club mph</th><th class="right">Ball mph</th><th class="right">Spin rpm</th><th class="right">Attack °</th></tr></thead><tbody>${report.clubs.flatMap(c=>c.shots.map((s,i)=>`<tr><td>${escape(c.type)}</td><td class="right">${i+1}</td><td class="right">${number(normalizedCarry(s[4]),1)}</td><td class="right">${signed(normalizedCarry(s[5]),1)}</td><td class="right">${number(s[0]*2.236936,1)}</td><td class="right">${number(s[2]*2.236936,1)}</td><td class="right">${number(s[3])}</td><td class="right">${signed(s[1])}</td></tr>`)).join('')}</tbody></table></div></details>`,button('My bag','bag')):''}
+      ${recentImports.size?card('Imported shot sessions','Recent CSV sessions included in the weekly dashboard',`<div class="table-wrap"><table><thead><tr><th>Date</th><th class="right">Shots</th><th class="right">Clubs</th></tr></thead><tbody>${[...recentImports.values()].sort((a,b)=>b.date.localeCompare(a.date)).map(session=>`<tr><td>${roundDate(session.date)}</td><td class="right">${session.shots.length}</td><td class="right">${new Set(session.shots.map(shot=>shot.club)).size}</td></tr>`).join('')}</tbody></table></div>`,button('Club distances','bag')):''}
       ${card('TrackMan activity log',`${tm.activities.length} verified activities · player portal`,`<div class="activity-list">${tm.activities.map(a=>`<div><div><strong>${escape(a.name)}</strong><small>${roundDate(a.date)} · ${escape(a.kind)}</small></div><span>${finite(a.combineScore)?number(a.combineScore,1)+' Combine':finite(a.score)?number(a.score)+' gross':finite(a.shots)?number(a.shots)+' shots':''}</span></div>`).join('')}</div>`,button('Import new data','sync'))}`;
   }
 
@@ -288,6 +295,13 @@
   function syncPage() {
     const connection=data.connection || {};
     const coverage=courseCoverage();
+    const publication=data.sync.publication;
+    const publicationText=publication?.status==='active'
+      ? `Publication is scheduled ${publication.cadence==='weekly'?'each '+publication.weekday:'every day'} at ${publication.time} Central on the source computer. Available new data is published automatically.`
+      : 'The dashboard is published from the source computer whenever an updated snapshot is available.';
+    const inquiries=data.sync.providerRequests||{};
+    const ghinRequest=inquiries.ghin?.status==='sent'?'A read-only access inquiry is awaiting USGA review.':'Direct developer access requires an approved USGA integration.';
+    const trackmanRequest=inquiries.trackman?.status==='sent'?'A request for recurring structured exports is awaiting TrackMan support.':'TrackMan documents that customers do not receive API access.';
     const accessStatus=data.sync.accessRequest?.status;
     const accessLabel=({ support_review:'under support review',human_review:'escalated for human review',awaiting_response:'awaiting a reply',rerouted:'rerouted',bounced:'undeliverable' })[accessStatus] || accessStatus || 'pending';
     const sourceRows=[
@@ -300,7 +314,7 @@
       const sourceDates=[['Arccos',data.sources.arccos.asOf],['GHIN',currentIndex()?.date],['TrackMan',data.sources.trackman.asOf],['OpenGolf',data.openGolf.asOf]];
       return pageHeading('Data & sync','Source dates and the status of the web dashboard.') +
         `<div class="grid-2">${card('Data sources','Most recent verified or imported data',`<div class="source-list">${sourceRows.map(([name,status,type,desc,url],i)=>`<div class="source-row"><strong>${escape(name)} · ${escape(roundDate(sourceDates[i][1]))}</strong>${badge(status,type)}<p>${escape(desc)} ${external(url,'Source ↗')}</p></div>`).join('')}</div>`)}
-          ${card('Round refresh','Publication from the private data source',`<div class="source-list"><div class="source-row"><strong>Arccos round retrieval</strong>${badge(connection.configured?'Connected':'Access pending',connection.configured?'':'warn')}<p>${escape(data.sync.message)}</p></div><div class="source-row"><strong>GitHub Pages</strong>${badge('Web snapshot')}<p>A daily 7:30 AM Central refresh is scheduled on the source computer. When new data is available, the site is republished. Source dates remain visible.</p></div><div class="source-row"><strong>GHIN and TrackMan</strong>${badge('File import')}<p>Official score histories and practice exports can be imported by the owner and published with the next update.</p></div></div><p class="subtle">Last API sync · ${escape(timeStamp(data.sync.lastSuccessful))}<br>Last file import · ${escape(timeStamp(data.sync.lastImport))}</p>`)}
+          ${card('Round refresh','Publication from the private data source',`<div class="source-list"><div class="source-row"><strong>Arccos round retrieval</strong>${badge(connection.configured?'Connected':'Access pending',connection.configured?'':'warn')}<p>${escape(data.sync.message)}</p></div><div class="source-row"><strong>GitHub Pages</strong>${badge('Web snapshot')}<p>${escape(publicationText)} Source dates remain visible.</p></div><div class="source-row"><strong>GHIN handicap</strong>${badge('Official records','warn')}<p>${escape(ghinRequest)} Member-supplied score histories and official revision reports can be imported. ${external('https://vsga.org/knowledge/how-can-a-3rd-party-a','USGA access program ↗')}</p></div><div class="source-row"><strong>TrackMan</strong>${badge('Export import')}<p>${escape(trackmanRequest)} Shot reports upload to TrackMan automatically and CSV files can be imported into this dashboard. ${external('https://support.trackmangolf.com/hc/en-us/articles/12985883274139-Shot-Analysis-How-To-Export-A-CSV-File-From-TPS','TrackMan CSV export ↗')}</p></div></div><p class="subtle">Last API sync · ${escape(timeStamp(data.sync.lastSuccessful))}<br>Last file import · ${escape(timeStamp(data.sync.lastImport))}</p>`)}
           </div>`;
     }
     const importHelp = live ? 'CSV and JSON imports are stored locally. TrackMan CSV files with ambiguous units require a date and explicit units.' : 'This standalone dashboard contains the latest saved data. Open the private local app at 127.0.0.1:4174 to import files and synchronize approved connections.';
@@ -310,8 +324,9 @@
         ${card('Automatic round updates','Arccos access and local service status',`
           <div class="source-list"><div class="source-row"><strong>Arccos OAuth</strong>${badge(connection.configured?'Connected':'Awaiting access',connection.configured?'':'warn')}<p>${escape(data.sync.message)}</p></div>
           <div class="source-row"><strong>Completed-round notifications</strong>${badge(connection.webhookReady?'Secret configured':'Awaiting setup',connection.webhookReady?'':'warn')}<p>Approved HTTPS webhook registration receives completed rounds and edits. The local app also checks completed rounds every 15 minutes when refreshable credentials are available.</p></div>
-          <div class="source-row"><strong>GHIN handicap</strong>${badge(data.ghinScores?.length?'History available':'Import needed','warn')}<p>Direct GHIN handicap revisions and posted score history can be imported as they become available.</p></div>
-          <div class="source-row"><strong>Local inbox</strong>${badge(live?'Running':'Local app required',live?'':'warn')}<p>CSV and JSON files placed in data/inbox are imported when the local service runs. Successful files are archived.</p></div></div>
+          <div class="source-row"><strong>GHIN handicap</strong>${badge(data.ghinScores?.length?'History available':'Import needed','warn')}<p>${escape(ghinRequest)} Official handicap revisions and posted score history can be imported.</p></div>
+          <div class="source-row"><strong>TrackMan sessions</strong>${badge('Export import')}<p>${escape(trackmanRequest)} Exported shot CSV files can be imported below.</p></div>
+          <div class="source-row"><strong>Local inbox and publication</strong>${badge(live?'Running':'Local app required',live?'':'warn')}<p>CSV and JSON files placed in data/inbox are imported when the local service runs. ${escape(publicationText)}</p></div></div>
           <div class="link-row">${live&&connection.canConnect&&!connection.configured?'<a class="button" href="/oauth/arccos/start">Connect Arccos</a>':''}<button type="button" class="button" id="sync-now" ${!live||!connection.configured?'disabled':''}>Sync Arccos now</button><button class="button secondary" type="button" id="refresh-data" ${live?'':'disabled'}>Reload data</button></div>
           <p class="subtle">Last API sync · ${escape(timeStamp(data.sync.lastSuccessful))}<br>Last file import · ${escape(timeStamp(data.sync.lastImport))}</p>
           ${connection.error?`<p class="notice warn">${escape(connection.error)}</p>`:''}
