@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { runInNewContext } from 'node:vm';
 import { ROOT, readDashboard, readCourses, mergeImport, parseImport, writeJsonAtomic, dashboardPath } from '../src/store.mjs';
 import { acceptWebhook, processNextEvent, syncArccos, normalizeWebhook } from '../src/arccos.mjs';
 import { normalizeCourse } from '../src/opengolf.mjs';
@@ -77,6 +78,31 @@ test('TrackMan inbox filenames supply explicit date and units, and session IDs s
   const update=mergeImport(initial.state,second);
   assert.equal(update.added,1);
   assert.equal(update.revised,0);
+});
+
+test('TrackMan partial back-nine cards retain the real hole numbers and calculate scoring from their own records', async () => {
+  const {state,open}=await testData();
+  state.trackman.virtualRounds=[{
+    date:'2026-12-19',course:'Back nine fixture',tee:'White',holesPlayed:3,
+    holeNumbers:[10,11,12],pars:[4,4,3],scores:[4,8,4],yardages:[400,350,170],
+    score:16,netScore:15,virtualHandicapBefore:4.6,scorecardHandicap:3,courseHandicap:5,
+    privateSessionId:'private-fixture'
+  }];
+  const snapshot=publicDashboardData(state,open);
+  assert.deepEqual(snapshot.trackman.virtualRounds[0].holeNumbers,[10,11,12]);
+  assert.equal(snapshot.trackman.virtualRounds[0].scorecardHandicap,3);
+  assert.equal(snapshot.trackman.virtualRounds[0].privateSessionId,undefined);
+  const main={innerHTML:'',addEventListener(){}};
+  const elements={roadData:{textContent:JSON.stringify(snapshot)},main,breadcrumb:{},'connection-indicator':{classList:{toggle(){}}}};
+  const document={getElementById:id=>elements[id],querySelectorAll:()=>[],addEventListener(){}};
+  runInNewContext(await readFile(join(ROOT,'src','dashboard.js'),'utf8'),{
+    document,location:{protocol:'https:',hash:'#practice'},window:{addEventListener(){}}
+  });
+  assert.match(main.innerHTML,/title="Hole 10, par 4"/);
+  assert.match(main.innerHTML,/title="Hole 11, par 4"/);
+  assert.doesNotMatch(main.innerHTML,/title="Hole 1, par/);
+  assert.match(main.innerHTML,/Holes 10, 11, 12 16 \(\+5\)/);
+  assert.match(main.innerHTML,/The other 2 holes totaled \+1\./);
 });
 
 test('ambiguous scorecard hole counts are withheld', () => {

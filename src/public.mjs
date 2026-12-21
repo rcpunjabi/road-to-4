@@ -40,7 +40,7 @@ function publicTrackMan(tm) {
     handicapHistory:recordMap(tm.handicapHistory,['date','course','old','adjustedScore','differential','index']),
     activities:recordMap(tm.activities,['date','kind','name','score','net','combineScore','shots']),
     virtualRounds:(tm.virtualRounds||[]).map(round=>({
-      ...pick(round,['date','course','tee','courseYardage','virtualHandicapBefore','courseHandicap','score','netScore','holesPlayed','pars','scores','yardages']),
+      ...pick(round,['date','course','tee','courseYardage','virtualHandicapBefore','scorecardHandicap','courseHandicap','score','netScore','holesPlayed','holeNumbers','pars','scores','yardages']),
       ...(Array.isArray(round.holeNotes)?{holeNotes:round.holeNotes.map(note=>({...pick(note,['hole','yardsShownInApp','extraStrokes','putts','summary']),shots:recordMap(note.shots,['club','yards','result'])}))}:{})
     })),
     combines:(tm.combines||[]).map(combine=>({...pick(combine,['date','score','estimatedHandicap','shots','shotsOver90','maxClubSpeedMphReported','longestDriveYards']),targets:recordMap(combine.targets,['target','yards','score','carry','total','fromPinFt','sideFt','clubSpeedMph','ballSpeedMph','spinRpm','attackAngleDeg'])})),
@@ -69,7 +69,7 @@ function sourceStatus(state) {
   const notes={
     arccos:state.sources.arccos.mode==='official_api'?'Completed rounds imported from the approved Arccos API.':'Previously verified or member-supplied outdoor round data.',
     ghin:state.sources.ghin.mode==='direct_import'?'Member-supplied GHIN scores or index revisions.':'Linked USGA index. Direct GHIN score history is pending.',
-    trackman:'Member-provided TrackMan reports and shot-data imports.',
+    trackman:'Verified TrackMan player portal scorecards, member-supplied reports and shot-data imports.',
     openGolf:'Public OpenGolf scorecard data.'
   };
   return Object.fromEntries(Object.entries(notes).map(([name,note])=>[name,{...pick(state.sources[name],['mode','asOf','url']),note}]));

@@ -93,6 +93,9 @@
     const scoringGroups = [['Eagles / birdies',form.scoring.eagle+form.scoring.birdie,'#699167'],['Pars',form.scoring.par,'#9bb289'],['Bogeys',form.scoring.bogey,'#c4ae69'],['Double+',form.scoring.doublePlus,'#bd7658']];
     const scoringTotal = sum(scoringGroups.map(group=>group[1]));
     const comparisonText = latest && latest.date > form.throughRound ? `Detailed Arccos form remains dated ${dateShort(form.throughRound)}. Scores below use the latest imported rounds.` : 'Arccos dashboard report, compared with a 4-handicap benchmark.';
+    const latestVirtual = data.trackman.virtualRounds[0];
+    const bigVirtualHoles = latestVirtual ? virtualRoundHoles(latestVirtual).filter(hole=>hole.diff>=2) : [];
+    const simulatorFocus = bigVirtualHoles.length ? `${latestVirtual.course} had ${bigVirtualHoles.length} double-or-worse holes adding ${sum(bigVirtualHoles.map(hole=>hole.diff))} strokes above par.` : 'Use the virtual scorecards to identify the holes where errors compound.';
     return pageHeading('Road to 4', 'Your playing history, scoring priorities and winter practice in one place.') +
       `<section class="hero"><div><span class="eyebrow">Official USGA handicap index</span><div class="hero-numbers"><span class="display hero-index">${index(hc?.index)}</span><span class="hero-arrow">→</span><span class="display hero-goal">${number(goal,1)}</span></div><p class="hero-note">${escape(hc?.source || 'Index pending')} · ${roundDate(hc?.date)}</p></div>
       <div class="hero-right"><span class="eyebrow">Handicap points to goal</span><span class="hero-gap">${number(gap,1)}</span><p>${gap === 0?'Goal index reached.': 'Keep tracking every posted revision and the rounds that drive it.'}</p><p class="hero-note">TrackMan virtual handicap <strong>${number(data.trackman.virtualHandicap,1)}</strong></p></div></section>` +
@@ -106,7 +109,7 @@
         ${card('Approach priorities','Arccos comparison by distance',`<div class="stats-inline">${stat('Greens / round',number(form.approach.greensPerRound,1))}${stat('Avg proximity',number(form.approach.averageProximityFeet)+' ft')}${stat('Approach shots',number(form.approach.shots))}${stat('Common misses',form.approach.missTendency)}</div><div class="trend-box"><strong>125–150 yd</strong><br>−1.1 strokes gained per round across 44 shots. Focus on repeatable carry with PW, 9I and 8I.</div><p class="subtle">Arccos-reported GIR percentage ${number(form.approach.girPercentReported)}%. See all approach distance bands in Rounds.</p>`,button('All distances','rounds'))}
       </div>
       <div class="grid-2">
-        ${card('Winter practice focus','TrackMan and Arccos findings',`<div class="priority"><span class="priority-icon">1</span><div><strong>Wedge distance control · 60–90 yd</strong><p>Combine scores of 24.3 at 60 and 51.5 at 90. Practice a repeatable carry ladder.</p></div></div><div class="priority"><span class="priority-icon">2</span><div><strong>Playable tee shots and recoveries</strong><p>57% of Dec 11 missed targets were short. Three Tiburón holes accounted for +7.</p></div></div><div class="priority"><span class="priority-icon">3</span><div><strong>4–7 ft putting</strong><p>Arccos estimates 2.0 strokes of improvement from this range.</p></div></div>`,button('TrackMan','practice'))}
+        ${card('Winter practice focus','TrackMan and Arccos findings',`<div class="priority"><span class="priority-icon">1</span><div><strong>Wedge distance control · 60–90 yd</strong><p>Combine scores of 24.3 at 60 and 51.5 at 90. Practice a repeatable carry ladder.</p></div></div><div class="priority"><span class="priority-icon">2</span><div><strong>Playable tee shots and recoveries</strong><p>${escape(simulatorFocus)}</p></div></div><div class="priority"><span class="priority-icon">3</span><div><strong>4–7 ft putting</strong><p>Arccos estimates 2.0 strokes of improvement from this range.</p></div></div>`,button('TrackMan','practice'))}
         ${latest ? card('Latest outdoor round',`${roundDate(latest.date)} · ${latest.course}`,`<div class="stats-inline">${stat('Gross',number(latest.score))}${stat('Vs par',over(latest.vsPar))}${stat('Putts',number(latestDetail?.putts))}${stat('GIR',latestDetail?.gir?`${latestDetail.gir.made}/${latestDetail.gir.chances}`:'—')}</div>${latestDetail?.fairways?`<p class="subtle">${latestDetail.fairways.made}/${latestDetail.fairways.chances} fairways · ${latestDetail.upAndDown?.made??'—'}/${latestDetail.upAndDown?.chances??'—'} up-and-down saves.</p>`:''}<div class="link-row"><button type="button" class="button secondary small" data-round="${escape(roundId(latest))}">Round detail →</button></div>`) : card('Latest outdoor round','', '<p>No outdoor rounds imported.</p>')}
       </div>`;
   }
@@ -183,35 +186,48 @@
     return `<div class="table-wrap"><table><thead><tr><th>Club</th><th class="right">Shots</th><th class="right">Carry (yd)</th><th class="right">Carry variation (yd)</th><th class="right">Club mph</th><th class="right">Ball mph</th><th class="right">Spin rpm</th><th class="right">Side (yd)</th></tr></thead><tbody>${report.clubs.map(c=>`<tr><td class="table-primary">${escape(c.type)}</td><td class="right">${c.shots.length}</td><td class="right table-primary">${number(normalizedCarry(c.averageCarry),1)}</td><td class="right">${number(normalizedCarry(c.carryConsistency),1)}</td><td class="right">${number(c.averageClubSpeed*2.236936,1)}</td><td class="right">${number(c.averageBallSpeed*2.236936,1)}</td><td class="right">${number(c.averageSpin)}</td><td class="right">${signed(normalizedCarry(c.averageSide),1)}</td></tr>`).join('')}</tbody></table></div><p class="subtle">${roundDate(report.date)} · ${escape(report.normalization)}. Original report in metres and m/s, converted to yards and mph. Side is signed: right positive, left negative.</p>`;
   }
 
-  function scorecard(scores, pars, putts = []) {
+  function scorecard(scores, pars, putts = [], holeNumbers = []) {
     let result = '';
     for (let start=0; start<scores.length; start+=9) {
       result += `<div class="scorecard-visual">${scores.slice(start,start+9).map((score,i)=>{
-        const n=start+i, par=pars[n], diff=finite(par)?score-par:null, label=finite(diff)?over(diff):finite(putts[n])?`${putts[n]}p`:'';
+        const n=start+i, hole=holeNumbers[n]??n+1, par=pars[n], diff=finite(par)&&finite(score)?score-par:null, label=finite(diff)?over(diff):finite(putts[n])?`${putts[n]}p`:'';
         const style=diff===null?'':diff<0?'birdie':diff===1?'bogey':diff>=2?'big':'';
-        return `<div class="hole-cell ${style}" title="Hole ${n+1}${finite(par)?', par '+par:''}"><small>${n+1}</small><strong>${number(score)}</strong><small>${escape(label)}</small></div>`;
+        return `<div class="hole-cell ${style}" title="Hole ${hole}${finite(par)?', par '+par:''}"><small>${hole}</small><strong>${number(score)}</strong><small>${escape(label)}</small></div>`;
       }).join('')}</div>`;
     }
     return result;
   }
 
+  function virtualRoundHoles(round) {
+    return round.scores.map((score,i)=>({number:round.holeNumbers?.[i]??i+1,score,par:round.pars[i],diff:score-round.pars[i]}));
+  }
+
   function virtualRoundCard(round) {
-    const par=sum(round.pars), diff=round.score-par, big=round.scores.map((score,i)=>({hole:i+1,diff:score-round.pars[i]})).filter(h=>h.diff>=2);
-    const front=sum(round.scores.slice(0,9)), frontPar=sum(round.pars.slice(0,9));
-    const back=round.scores.length>9?sum(round.scores.slice(9)):null, backPar=sum(round.pars.slice(9));
+    const holes=virtualRoundHoles(round);
+    const par=sum(holes.map(hole=>hole.par)), diff=round.score-par;
+    const big=holes.filter(hole=>hole.diff>=2), bigStrokes=sum(big.map(hole=>hole.diff));
+    const front=holes.filter(hole=>hole.number<=9), back=holes.filter(hole=>hole.number>=10);
+    const nineSummary=(segment,name)=>segment.length?`${segment.length===9?name:'Holes '+segment.map(hole=>hole.number).join(', ')} ${sum(segment.map(hole=>hole.score))} (${over(sum(segment.map(hole=>hole.diff)))})`:null;
+    const segments=[nineSummary(front,'Front nine'),nineSummary(back,'Back nine')].filter(Boolean);
+    const otherHoles=holes.length-big.length;
+    const trend=big.length?`${big.length} ${big.length===1?'hole added':'holes added'} ${bigStrokes} strokes above par.${otherHoles?` The other ${otherHoles} holes totaled ${over(diff-bigStrokes)}.`:''}`:'Every recorded hole finished at bogey or better.';
+    const net=finite(round.netScore)?`${number(round.netScore)} (${over(round.netScore-par)})`:'—';
+    const scorecardHandicap=round.scorecardHandicap??round.virtualHandicapBefore;
     return card(round.course,`${roundDate(round.date)} · ${round.holesPlayed} holes · ${round.tee} tees`,
-      `<div class="stats-inline">${stat('Gross',number(round.score))}${stat('Vs par',over(diff))}${stat('Net score',number(round.netScore))}${stat('Big holes',big.length+' · '+over(sum(big.map(h=>h.diff))))}</div>
-      ${scorecard(round.scores,round.pars)}
-      <p class="subtle">First nine ${front} (${over(front-frontPar)})${round.scores.length===18?` · Back nine ${back} (${over(back-backPar)})`:''}.</p>
-      <div class="trend-box"><strong>Holes ${big.map(h=>h.hole).join(', ')||'—'} · ${over(sum(big.map(h=>h.diff)))}</strong><p>${round.course.includes('Tibur')?'Three big holes cost seven strokes relative to par. All other holes combined were one under.':'The two high scores on the front nine cost six strokes. The back nine was even par.'}</p></div>
+      `<div class="stats-inline">${stat('Gross',number(round.score))}${stat('Vs par',over(diff))}${stat('Net score',net)}${stat('Big holes',big.length+' · '+over(bigStrokes))}</div>
+      ${scorecard(round.scores,round.pars,[],round.holeNumbers)}
+      <p class="subtle">${escape(segments.join(' · '))}${round.yardages?.length?` · ${number(sum(round.yardages))} yd played`:''}.</p>
+      ${finite(scorecardHandicap)&&finite(round.courseHandicap)?`<p class="subtle">Scorecard handicap ${number(scorecardHandicap,1)} · course handicap ${number(round.courseHandicap)}${finite(round.netScore)?` · ${number(round.score-round.netScore)} strokes applied`:''}.</p>`:''}
+      <div class="trend-box"><strong>${big.length?`Holes ${big.map(hole=>hole.number).join(', ')} · ${over(bigStrokes)}`:'No double bogeys or worse'}</strong><p>${escape(trend)}</p></div>
       ${round.holeNotes?.length?`<div class="section-title"><h3>Hole sequences</h3>${badge('TrackMan app')}</div><div class="hole-summary">${round.holeNotes.map(note=>{
-        const n=note.hole-1, delta=round.scores[n]-round.pars[n];
+        const delta=holes.find(hole=>hole.number===note.hole)?.diff;
         return `<div class="hole-note"><header><strong>Hole ${note.hole} · ${note.yardsShownInApp} yd</strong>${badge(over(delta),delta>=2?'loss':'')}</header><p>${escape(note.summary)}</p><p class="shots">${note.shots.map(shot=>`${escape(shot.club)} ${number(shot.yards,1)} yd${shot.result?' ('+escape(shot.result)+')':''}`).join(' → ')} · ${note.putts} putt${note.putts===1?'':'s'}${note.extraStrokes?' · '+note.extraStrokes+' extra stroke':''}</p></div>`;
       }).join('')}</div><p class="subtle">Shot sequences display the visible records. Zero-yard tee entries are preserved and their cause is unconfirmed.</p>`:''}`,badge('Virtual golf'));
   }
 
   function practicePage() {
     const tm=data.trackman, combine=tm.combines[0], range=rangeReport(), report=octReport(), virtual=tm.virtualRounds;
+    const latestRange=tm.activities.find(activity=>activity.kind==='Virtual range');
     const recentImports=new Map();
     for(const shot of tm.importedShots||[]) {
       const key=`${shot.sessionId}|${shot.date}`;
@@ -223,11 +239,12 @@
     const drive=combine?.targets.find(t=>t.target==='Drive');
     const sourceDate=rangeDate=>rangeDate?roundDate(rangeDate):'—';
     return pageHeading('TrackMan practice','Simulator golf, skills testing and launch-monitor work for the offseason.') +
-      `<div class="metric-grid">${metric('Virtual handicap',number(tm.virtualHandicap,1),'Simulator index · independently tracked')}${metric('Latest Combine',number(combine?.score,1),combine?`${combine.shots} shots · ${dateShort(combine.date)}`:'')}${metric('Range shots',number(range?.shots),range?`${dateShort(range.date)} · total-distance mode`:'')}${metric('Misses short',finite(range?.missTendency.short)?number(range.missTendency.short)+'%':'—','Dec 11 missed targets')}</div>
+      `<div class="metric-grid">${metric('Virtual handicap',number(tm.virtualHandicap,1),'Simulator index · independently tracked')}${metric('Latest Combine',number(combine?.score,1),combine?`${combine.shots} shots · ${dateShort(combine.date)}`:'')}${metric('Latest range shots',number(latestRange?.shots??range?.shots),latestRange?`${dateShort(latestRange.date)} · ${latestRange.date===range?.date?'total-distance report':'portal activity'}`:range?dateShort(range.date):'')}${metric('Misses short',finite(range?.missTendency.short)?number(range.missTendency.short)+'%':'—',range?`${dateShort(range.date)} missed targets`:'')}</div>
       <div class="grid-2 wide-left">
         ${card('Virtual handicap','TrackMan revisions · 2026',scoreChart(tm.handicapHistory,r=>r.index,'TrackMan virtual handicap',{integer:false,goal:data.profile.goalHandicap})+`<div class="chart-caption"><span>${dateShort(tm.handicapHistory[0]?.date)} · ${number(tm.handicapHistory[0]?.index,1)}</span><span>${dateShort(tm.handicapHistory.at(-1)?.date)} · ${number(tm.virtualHandicap,1)}</span></div>`,badge('Simulator'))}
         ${card('Winter priorities','Practice drills based on the supplied sessions',`<div class="priority-list"><div class="priority"><span class="priority-icon">1</span><div><strong>60–90 yd wedges</strong><p>Spend 20 minutes on 60 / 70 / 80 / 90 yd carry targets. Record ten balls per distance and average both error and proximity.</p></div></div><div class="priority"><span class="priority-icon">2</span><div><strong>Hybrid and driver dispersion</strong><p>Test 5I, 4H and 5W carry with the same target width. Score driver corridors using both 250 and 270 yd targets.</p></div></div><div class="priority"><span class="priority-icon">3</span><div><strong>Transfer to the course</strong><p>Practice center-green approaches at 125–150 yd, 4–7 ft putts, and a safe recovery route after trouble.</p></div></div></div>`)}
       </div>
+      <div class="grid-2">${virtual.map(virtualRoundCard).join('')}</div>
       ${combine ? card('TrackMan Combine',`${roundDate(combine.date)} · ${combine.shots} shots`,`<div class="stats-inline">${stat('Combine score',number(combine.score,1))}${stat('Shots above 90',number(combine.shotsOver90))}${stat('Best target',bestTarget?bestTarget.target+' yd':'—')}${stat('Weakest target',worstTarget?worstTarget.target+' yd':'—')}</div>
         <div class="target-scroll"><div class="range-targets">${combine.targets.map(target=>`<div class="target-column"><strong class="${target.score<60?'negative':''}">${number(target.score,1)}</strong><div class="target-track" title="${escape(target.target)}: ${number(target.score,1)}"><span class="${target.score<60?'low':target.score<70?'middle':''}" style="height:${Math.min(100,target.score)}%"></span></div><span>${escape(target.target)}</span></div>`).join('')}</div></div><div class="mini-legend"><span><i style="background:#bb7454"></i> Below 60</span><span><i style="background:#b6a46b"></i> 60–69.9</span><span><i style="background:#779671"></i> 70 or higher</span></div>
         <div class="table-wrap"><table><thead><tr><th>Target (yd)</th><th class="right">Score</th><th class="right">Avg carry</th><th class="right">Avg total</th><th class="right">Avg from pin (ft)</th></tr></thead><tbody>${combine.targets.map(t=>`<tr><td>${escape(t.target)}</td><td class="right ${t.score<60?'negative':'table-primary'}">${number(t.score,1)}</td><td class="right">${number(t.carry,1)}</td><td class="right">${number(t.total,1)}</td><td class="right">${number(t.fromPinFt,1)}</td></tr>`).join('')}</tbody></table></div>
@@ -236,10 +253,9 @@
         ${card('Virtual range targets',`${sourceDate(range.date)} · ${range.shots} shots · ${range.distanceMode} distance`,`<div class="table-wrap"><table><thead><tr><th>Club</th><th class="right">Target</th><th class="right">Avg total</th><th class="right">Hit</th><th class="right">From target</th><th class="right">Shots</th></tr></thead><tbody>${range.groups.map(g=>`<tr><td><strong>${escape(g.short)}</strong><span class="table-secondary">${escape(g.model)}</span></td><td class="right">${number(g.targetYards)}</td><td class="right ${g.distanceYards-g.targetYards<-20?'negative':''}">${number(g.distanceYards,1)}</td><td class="right">${g.hitPercent}%</td><td class="right ${g.fromTargetYards>30?'negative':''}">${number(g.fromTargetYards,1)}</td><td class="right">${g.shots}</td></tr>`).join('')}</tbody></table></div><p class="subtle">Distances and target errors in yards. Driver groups use different targets and remain separate.</p>`,badge('Mobile report'))}
         ${card('Where shots missed','Distribution of missed range targets',`<div class="miss-list">${[['Short','short'],['Right','right'],['Left','left'],['Long','long']].map(([label,key])=>`<div class="miss-row"><span>${label}</span><div class="gap-track"><span class="${key}" style="width:${range.missTendency[key]}%"></span></div><strong>${range.missTendency[key]}%</strong></div>`).join('')}</div><p class="subtle">Reported percentages are rounded and may not sum to 100%.</p><div class="trend-box"><strong>Best average proximity · 9I</strong><p>7.2 yd from target, 75% hits (4 shots). 5I hit 80% (5 shots). 4H averaged 54.9 yd from target.</p></div>`)}
       </div>` : ''}
-      <div class="grid-2">${virtual.map(virtualRoundCard).join('')}</div>
       ${report ? card('Launch-monitor analysis',`${sourceDate(report.date)} · ${sum(report.clubs.map(c=>c.shots.length))} shots · normalized carry`,shotReportTable(report)+`<details><summary>Individual shots</summary><div class="table-wrap"><table><thead><tr><th>Club</th><th class="right">#</th><th class="right">Carry yd</th><th class="right">Side yd</th><th class="right">Club mph</th><th class="right">Ball mph</th><th class="right">Spin rpm</th><th class="right">Attack °</th></tr></thead><tbody>${report.clubs.flatMap(c=>c.shots.map((s,i)=>`<tr><td>${escape(c.type)}</td><td class="right">${i+1}</td><td class="right">${number(normalizedCarry(s[4]),1)}</td><td class="right">${signed(normalizedCarry(s[5]),1)}</td><td class="right">${number(s[0]*2.236936,1)}</td><td class="right">${number(s[2]*2.236936,1)}</td><td class="right">${number(s[3])}</td><td class="right">${signed(s[1])}</td></tr>`)).join('')}</tbody></table></div></details>`,button('My bag','bag')):''}
       ${recentImports.size?card('Imported shot sessions','Recent CSV sessions included in the weekly dashboard',`<div class="table-wrap"><table><thead><tr><th>Date</th><th class="right">Shots</th><th class="right">Clubs</th></tr></thead><tbody>${[...recentImports.values()].sort((a,b)=>b.date.localeCompare(a.date)).map(session=>`<tr><td>${roundDate(session.date)}</td><td class="right">${session.shots.length}</td><td class="right">${new Set(session.shots.map(shot=>shot.club)).size}</td></tr>`).join('')}</tbody></table></div>`,button('Club distances','bag')):''}
-      ${card('TrackMan activity log',`${tm.activities.length} verified activities · player portal`,`<div class="activity-list">${tm.activities.map(a=>`<div><div><strong>${escape(a.name)}</strong><small>${roundDate(a.date)} · ${escape(a.kind)}</small></div><span>${finite(a.combineScore)?number(a.combineScore,1)+' Combine':finite(a.score)?number(a.score)+' gross':finite(a.shots)?number(a.shots)+' shots':''}</span></div>`).join('')}</div>`,button('Import new data','sync'))}`;
+      ${card('TrackMan activity log',`${tm.activities.length} verified activities · player portal`,`<div class="activity-list">${tm.activities.map(a=>`<div><div><strong>${escape(a.name)}</strong><small>${roundDate(a.date)} · ${escape(a.kind)}</small></div><span>${finite(a.combineScore)?number(a.combineScore,1)+' Combine':finite(a.score)?number(a.score)+' gross'+(finite(a.net)?' · '+over(a.net)+' net':''):finite(a.shots)?number(a.shots)+' shots':''}</span></div>`).join('')}</div>`,button('Import new data','sync'))}`;
   }
 
   function courseNames() { return [...new Set(activeRounds().map(row=>row.course))].sort((a,b)=>a.localeCompare(b)); }
