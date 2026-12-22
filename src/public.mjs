@@ -78,7 +78,7 @@ function sourceStatus(state) {
 
 function publicSync(sync, connection) {
   const request=sync.accessRequest;
-  const requestStatus=['sent','bounced','rerouted','awaiting_response','support_review','human_review','approved','declined'].includes(request?.status)?request.status:'pending';
+  const requestStatus=['sent','bounced','rerouted','awaiting_response','support_review','human_review','export_requested','approved','declined'].includes(request?.status)?request.status:'pending';
   const messages={
     sent:'An inquiry about approved Arccos API access is awaiting a response.',
     bounced:'The listed Arccos API email was undeliverable. An alternate support route has been identified.',
@@ -86,6 +86,7 @@ function publicSync(sync, connection) {
     awaiting_response:'The Arccos access inquiry is awaiting a response.',
     support_review:'Member support reports personal API access and CSV round exports are unavailable. A developer access review has been requested.',
     human_review:'Member support reports personal API access and CSV round exports are unavailable. The official registration links were supplied and the case was escalated to a Customer Experience Manager.',
+    export_requested:'The completed personal data access and portability request was sent to Arccos. Identity verification is pending, and a structured golf-data export has been requested.',
     approved:'Arccos API access is approved. Connection setup may still be required.',
     declined:'Direct Arccos API access is unavailable. Member-supplied round files remain supported.'
   };

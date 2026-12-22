@@ -50,7 +50,7 @@ The same file can be re-imported. Round IDs and TrackMan shot IDs are used when 
 
 ## After-round update
 
-The API support mailbox listed on Arccos's registration page returned an undeliverable notice. Customer support then reported that personal API access and CSV round exports were unavailable through its member-support service. After receiving the official registration and API documentation links, support confirmed the case was being escalated to a Customer Experience Manager. The quoted reply window was 24–48 hours, subject to weekend delays.
+The API support mailbox listed on Arccos's registration page returned an undeliverable notice. Customer support then reported that personal API access and CSV round exports were unavailable through its member-support service. After receiving the official registration and API documentation links, support escalated the case to a Customer Experience Manager. On December 22, the data protection team requested an identity-verification form for a personal data export, which may be delivered as JSON or another structured format. The completed access and portability request was sent, and verification is pending. Recurring export and direct API access are still awaiting confirmation.
 
 Once approved, configure the issued client details and the exact registered redirect URI in the local environment:
 

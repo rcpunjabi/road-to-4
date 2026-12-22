@@ -182,4 +182,10 @@ test('public snapshot omits provider IDs, access details, removed rounds and ext
   assert.equal(result.rounds.length,state.rounds.filter(round=>!round.removedAt).length);
   assert.doesNotMatch(JSON.stringify(result),/private-.*?-fixture|private-fixture@example\.com|"arccosId"|"threadId"|"lookupConsent"|"sourceFingerprint"/);
   assert.deepEqual(publicDashboardData(state,open,{configured:false,secret:'private-key-fixture'}),result);
+  state.sync.accessRequest.status='export_requested';
+  state.sync.accessRequest.sentMessageId='private-sent-fixture';
+  const exportSnapshot=publicDashboardData(state,open,{configured:false});
+  assert.equal(exportSnapshot.sync.accessRequest.status,'export_requested');
+  assert.match(exportSnapshot.sync.message,/Identity verification is pending/);
+  assert.equal(exportSnapshot.sync.accessRequest.sentMessageId,undefined);
 });

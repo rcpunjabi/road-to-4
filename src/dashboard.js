@@ -320,9 +320,10 @@
     const ghinRequest=inquiries.ghin?.status==='sent'?'A read-only access inquiry is awaiting USGA review.':'Direct developer access requires an approved USGA integration.';
     const trackmanRequest=inquiries.trackman?.status==='sent'?'A request for recurring structured exports is awaiting TrackMan support.':'TrackMan documents that customers do not receive API access.';
     const accessStatus=data.sync.accessRequest?.status;
-    const accessLabel=({ support_review:'under support review',human_review:'escalated for human review',awaiting_response:'awaiting a reply',rerouted:'rerouted',bounced:'undeliverable' })[accessStatus] || accessStatus || 'pending';
+    const accessLabel=({ support_review:'under support review',human_review:'escalated for human review',awaiting_response:'awaiting a reply',rerouted:'rerouted',bounced:'undeliverable',export_requested:'submitted, identity verification pending' })[accessStatus] || accessStatus || 'pending';
+    const arccosAccessStatus=connection.auto?'Automatic sync active':connection.configured?'API connected':accessStatus==='export_requested'?'Export requested':'Approval pending';
     const sourceRows=[
-      ['Arccos',connection.auto?'Automatic sync active':connection.configured?'API connected':'Approval pending',connection.auto||connection.configured?'':'warn',`${data.sources.arccos.note} ${activeRounds().length} rounds. API access request ${accessLabel}${data.sync.accessRequest?.date?' '+dateShort(data.sync.accessRequest.date):''}.`,data.sources.arccos.url],
+      ['Arccos',arccosAccessStatus,connection.auto||connection.configured?'':'warn',`${data.sources.arccos.note} ${activeRounds().length} rounds. Data access request ${accessLabel}${data.sync.accessRequest?.date?' '+dateShort(data.sync.accessRequest.date):''}.`,data.sources.arccos.url],
       ['GHIN',data.sources.ghin.mode==='direct_import'?'History imported':'Linked index','',`${data.sources.ghin.note} Latest recorded index ${index(currentIndex()?.index)}.`,data.sources.ghin.url],
       ['TrackMan','Reports imported','',`${data.sources.trackman.note} ${data.trackman.importedShots?.length||0} additional CSV shots.`,data.sources.trackman.url],
       ['OpenGolf',coverage.available.length+' scorecards','',`Exact matches for ${coverage.matched.length} of ${coverage.names.length} played layouts. Public names and locations only are authorized for course lookups.`,data.sources.openGolf.url]
