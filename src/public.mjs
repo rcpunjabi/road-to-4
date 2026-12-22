@@ -37,6 +37,7 @@ function publicTrackMan(tm) {
   });
   return {
     ...pick(tm,['asOf','virtualHandicap']),
+    ...(tm.virtualHandicapStatus==='last_valid_revision'?{virtualHandicapStatus:'last_valid_revision'}:{}),
     handicapHistory:recordMap(tm.handicapHistory,['date','course','old','adjustedScore','differential','index']),
     activities:recordMap(tm.activities,['date','kind','name','score','net','combineScore','shots']),
     virtualRounds:(tm.virtualRounds||[]).map(round=>({

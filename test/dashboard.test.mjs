@@ -168,12 +168,16 @@ test('public snapshot omits provider IDs, access details, removed rounds and ext
   state.sync.accessRequest={status:'support_review',date:'2026-12-19',recipient:'private-fixture@example.com',threadId:'private-thread-fixture'};
   open.lookupConsent={approved:true,privateNote:'private-consent-fixture'};
   state.trackman.importedShots=[{id:'private-shot-fixture',sessionId:'private-session-fixture',date:'2026-12-19',club:'Driver',carryYards:240,secret:'private-extra-fixture'}];
+  state.trackman.virtualHandicapStatus='last_valid_revision';
+  state.trackman.excludedActivities=[{date:'2026-12-20',course:'private-excluded-fixture',reason:'private-exclusion-reason-fixture'}];
   state.rounds.push({...state.rounds[0],course:'private-removed-fixture',removedAt:'2026-12-19T00:00:00Z'});
   const result=publicDashboardData(state,open,{configured:false,secret:'private-key-fixture'});
   assert.equal(result.publicSnapshot,true);
   assert.equal(result.rounds[0].publicId,'round-1');
   assert.equal(result.roundDetails['round-1'].putts,30);
   assert.equal(result.trackman.importedShots[0].sessionId,'session-1');
+  assert.equal(result.trackman.virtualHandicapStatus,'last_valid_revision');
+  assert.equal(result.trackman.excludedActivities,undefined);
   assert.equal(result.sync.accessRequest.status,'support_review');
   assert.equal(result.rounds.length,state.rounds.filter(round=>!round.removedAt).length);
   assert.doesNotMatch(JSON.stringify(result),/private-.*?-fixture|private-fixture@example\.com|"arccosId"|"threadId"|"lookupConsent"|"sourceFingerprint"/);
